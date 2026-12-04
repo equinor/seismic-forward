@@ -13,7 +13,8 @@ class SeismicForward
   public:
 
     static void DoSeismicForward(SeismicParameters   & seismic_parameters,
-                                 const ModelSettings & model_settings);
+                                 const ModelSettings & model_settings,
+                                 size_t                n_threads);
 
   private:
 

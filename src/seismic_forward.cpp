@@ -17,7 +17,8 @@
 
 //---------------------------------------------------------------------------
 void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
-                                      const ModelSettings & model_settings)
+                                      const ModelSettings & model_settings,
+                                      size_t                n_threads)
 //---------------------------------------------------------------------------
 {
   bool                nmo     = model_settings.GetNMOCorr();
@@ -70,6 +71,11 @@ void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
 
   Timer timer;
 
+  // Traces are generated in parallel. The ordered block makes AddTrace (file writing) run
+  // one trace at a time and in trace order, while other threads keep generating traces.
+#ifdef WITH_OMP
+#pragma omp parallel for ordered schedule(dynamic, 1) num_threads(n_threads)
+#endif
   for (size_t k = 0; k < n_traces; ++k) {
     ResultTrace * result_trace = new ResultTrace(seismic_parameters,
                                                  model_settings,
@@ -92,14 +98,19 @@ void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
                             *result_trace);
     }
 
-    output.AddTrace(*result_trace,                 // Empty traces are written as zero traces
-                    model_settings,
-                    seismic_parameters.GetSeismicOutput());
+#ifdef WITH_OMP
+#pragma omp ordered
+#endif
+    {
+      output.AddTrace(*result_trace,               // Empty traces are written as zero traces
+                      model_settings,
+                      seismic_parameters.GetSeismicOutput());
+
+      Monitor(k, monitor_size, next_monitor);
+    }
 
     delete result_trace;
     delete seismic_traces[k];
-
-    Monitor(k, monitor_size, next_monitor);
   }
   std::cout << "\n";
 
