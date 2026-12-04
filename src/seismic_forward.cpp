@@ -71,10 +71,12 @@ void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
 
   Timer timer;
 
+  size_t n_newton_failures = 0;
+
   // Traces are generated in parallel. The ordered block makes AddTrace (file writing) run
   // one trace at a time and in trace order, while other threads keep generating traces.
 #ifdef WITH_OMP
-#pragma omp parallel for ordered schedule(dynamic, 1) num_threads(n_threads)
+#pragma omp parallel for ordered schedule(dynamic, 1) num_threads(n_threads) reduction(+:n_newton_failures)
 #endif
   for (size_t k = 0; k < n_traces; ++k) {
     ResultTrace * result_trace = new ResultTrace(seismic_parameters,
@@ -95,7 +97,8 @@ void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
                             twts_0,
                             offset_theta_vec,
                             output,
-                            *result_trace);
+                            *result_trace,
+                            n_newton_failures);
     }
 
 #ifdef WITH_OMP
@@ -113,6 +116,9 @@ void SeismicForward::DoSeismicForward(SeismicParameters   & seismic_parameters,
     delete seismic_traces[k];
   }
   std::cout << "\n";
+
+  if (n_newton_failures > 0)
+    NRLib::LogKit::LogFormatted(NRLib::LogKit::Error, "\nFailure in Newton's method in %zu PS NMO angle calculations (zero derivative or sin(theta) > 1).\n", n_newton_failures);
 
   Timings::setTimeForwardModelling(timer);
   timer.reset();
@@ -136,7 +142,8 @@ void SeismicForward::GenerateSeismicTraces(SeismicParameters         & seismic_p
                                            const std::vector<double> & twts_0,
                                            const std::vector<double> & offset_theta_vec,
                                            const Output              & output,
-                                           ResultTrace               & result_trace)
+                                           ResultTrace               & result_trace,
+                                           size_t                    & n_newton_failures)
 //--------------------------------------------------------------------------------
 {
   bool                                nmo                     = model_settings.GetNMOCorr();
@@ -219,7 +226,8 @@ void SeismicForward::GenerateSeismicTraces(SeismicParameters         & seismic_p
                     offset_theta_vec,
                     twt_wavelet,
                     i,
-                    j);
+                    j,
+                    n_newton_failures);
   }
   else {     //constant theta for all layers, and twt as event time for every theta column
     for (size_t k = 0; k < nzrefl; ++k) {
@@ -334,7 +342,8 @@ void SeismicForward::FindNMOGeometry(std::vector<size_t>       & n_min,
                                      const std::vector<double> & offset_vec,
                                      double                      twt_wavelet,
                                      size_t                      i,
-                                     size_t                      j)
+                                     size_t                      j,
+                                     size_t                    & n_newton_failures)
 //--------------------------------------------------------------------------------
 {
   NRLib::Grid2D<double> & theta_pos              = result_trace.GetTheta();
@@ -416,7 +425,7 @@ void SeismicForward::FindNMOGeometry(std::vector<size_t>       & n_min,
     seismic_parameters.FindVrmsRegular(vrms_ss_vec, vrms_ss_vec_reg, twt_ss_vec, twt_ss_vec_reg, vs_vec, constvs[2], twt_ss_extrapol);
 
     //find theta and offset - for each layer for each offset:
-    seismic_parameters.FindPSNMOThetaAndOffset(theta_pos, offset_pp, offset_ss, twt_pp_vec, twt_ss_vec, vrms_pp_vec, vrms_ss_vec, offset_vec);
+    seismic_parameters.FindPSNMOThetaAndOffset(theta_pos, offset_pp, offset_ss, twt_pp_vec, twt_ss_vec, vrms_pp_vec, vrms_ss_vec, offset_vec, n_newton_failures);
 
     //find offset above and below reservoir - and resample regularly
     NRLib::Grid2D<double> offset_pp_above(1, noff), offset_ss_above(1, noff);
@@ -426,13 +435,13 @@ void SeismicForward::FindNMOGeometry(std::vector<size_t>       & n_min,
     std::vector<double>   twt_ss_one (1, twt_ss_vec_reg[0] ); //twt_w
     std::vector<double>   vrms_pp_one(1, vrms_pp_vec_reg[0]); //v_w
     std::vector<double>   vrms_ss_one(1, vrms_ss_vec_reg[0]); //v_w
-    seismic_parameters.FindPSNMOThetaAndOffset(dummygrid, offset_pp_above, offset_ss_above, twt_pp_one, twt_ss_one, vrms_pp_one, vrms_ss_one, offset_vec, false);
+    seismic_parameters.FindPSNMOThetaAndOffset(dummygrid, offset_pp_above, offset_ss_above, twt_pp_one, twt_ss_one, vrms_pp_one, vrms_ss_one, offset_vec, n_newton_failures, false);
     // - below reservoir
     twt_pp_one [0] = twt_pp_below;
     twt_ss_one [0] = twt_ss_below;
     vrms_pp_one[0] = std::sqrt(1 / twt_pp_below * (constvp[2] * constvp[2] * (twt_pp_below - twt_pp_vec[nzrefl - 1]) + vrms_pp_vec[nzrefl - 1] * vrms_pp_vec[nzrefl - 1] * twt_pp_vec[nzrefl - 1]));
     vrms_ss_one[0] = std::sqrt(1 / twt_ss_below * (constvs[2] * constvs[2] * (twt_ss_below - twt_ss_vec[nzrefl - 1]) + vrms_ss_vec[nzrefl - 1] * vrms_ss_vec[nzrefl - 1] * twt_ss_vec[nzrefl - 1]));
-    seismic_parameters.FindPSNMOThetaAndOffset(dummygrid, offset_pp_below, offset_ss_below, twt_pp_one, twt_ss_one, vrms_pp_one, vrms_ss_one, offset_vec, false);
+    seismic_parameters.FindPSNMOThetaAndOffset(dummygrid, offset_pp_below, offset_ss_below, twt_pp_one, twt_ss_one, vrms_pp_one, vrms_ss_one, offset_vec, n_newton_failures, false);
     // - resample regularly
     ResampleOffsetPS(twt_vec, offset_pp, offset_pp_above, offset_pp_below, twt_0, offset_vec, offset_pp_reg, offset_ss_reg, tmin, twt_below);
 

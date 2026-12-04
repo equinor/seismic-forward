@@ -101,6 +101,7 @@ class SeismicParameters
                                         const std::vector<double> & vrms_pp_vec,
                                         const std::vector<double> & vrms_ss_vec,
                                         const std::vector<double> & offset,
+                                        size_t                    & n_newton_failures,
                                         bool                        save_theta = true);
 
     static double FindSinThetaPSWithNewtonsMethod(double   start_value,
@@ -109,7 +110,8 @@ class SeismicParameters
                                                   double   dD,
                                                   double   vr,
                                                   double   tol,
-                                                  size_t & n_it);
+                                                  size_t & n_it,
+                                                  size_t & n_failures);
 
     void FindVrms(std::vector<double>       & vrms_vec,
                   const std::vector<double> & twt_vec,

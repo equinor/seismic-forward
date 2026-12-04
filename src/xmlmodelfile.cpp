@@ -166,7 +166,10 @@ bool XmlModelFile::ParseSeismicForward(TiXmlNode *node, std::string &errTxt)
   double n_threads;
   bool max_threads_deprecated = ParseValue(root, "max-threads", n_threads, errTxt);
   if (max_threads_deprecated) {
-    modelSettings_->SetMaxThreads(static_cast<size_t>(n_threads));
+    if (n_threads < 1)
+      errTxt += "Value for <max-threads> must be at least 1.\n";
+    else
+      modelSettings_->SetMaxThreads(static_cast<size_t>(n_threads));
   }
 
   bool use_default_underburden;
@@ -263,7 +266,10 @@ bool XmlModelFile::ParseProjectSettings(TiXmlNode   * node,
 
   double n_threads;
   if (ParseValue(root, "max-threads", n_threads, errTxt)) {
-    modelSettings_->SetMaxThreads(static_cast<size_t>(n_threads));
+    if (n_threads < 1)
+      errTxt += "Value for <max-threads> must be at least 1.\n";
+    else
+      modelSettings_->SetMaxThreads(static_cast<size_t>(n_threads));
     max_threads_given = true;
   }
 
