@@ -52,6 +52,7 @@ jobs:
         ../seismic-forward/run_cmake.sh || exit 1
         make -j 8 || exit 1
         make test_seismic_forward || exit 1
+        ctest --output-on-failure || exit 1
         ../seismic-forward/TestScript.pl || exit 1
 
         mkdir -p ../seismic-forward/seismic_forward/bin/
