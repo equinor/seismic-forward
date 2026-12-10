@@ -19,6 +19,11 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${Boost_INCLUDE_DIRS})
 add_executable(test_seismic_forward ${SOURCE_FILES})
 target_link_libraries(test_seismic_forward seismic-forward-lib ${MATH_LIBRARIES} Boost::unit_test_framework)
 
+# Shared Boost.Test needs BOOST_TEST_DYN_LINK for the test entry point to be provided.
+if(NOT Boost_USE_STATIC_LIBS)
+  target_compile_definitions(test_seismic_forward PRIVATE BOOST_TEST_DYN_LINK)
+endif()
+
 set (DATA_DIR ${CMAKE_SOURCE_DIR}/tests/data)
 add_test(NAME test_seismic_forward WORKING_DIRECTORY ${DATA_DIR} COMMAND test_seismic_forward)
 
