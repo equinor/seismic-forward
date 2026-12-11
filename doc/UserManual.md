@@ -1732,7 +1732,7 @@ memory simultaneously.
 *Description:* Specifies the maximum number of threads that can be used
 by the program.
 
-*Argument*: integer, default is 100. The number of threads used is
+*Argument*: integer, at least 1, default is 100. The number of threads used is
 limited to the number of available processors.
 
 ### \<log-level\>

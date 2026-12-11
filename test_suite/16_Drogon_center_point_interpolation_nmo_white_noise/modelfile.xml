@@ -1,7 +1,7 @@
 <seismic-forward>
 
   <project-settings>
-    <max-threads> 1 </max-threads>
+    <max-threads> 4 </max-threads>
   </project-settings>
 
   <elastic-param>

@@ -89,7 +89,8 @@ int main(int argc, char *argv[]) {
 
     NRLib::LogKit::WriteHeader("Forward modelling");
     SeismicForward::DoSeismicForward(seismic_parameters,
-                                     *model_settings);
+                                     *model_settings,
+                                     n_threads);
 
     Timings::setTimeTotal(timer);
     Timings::reportAll(0.005);  // Threshold for reporting times (currently used as both seconds and percentage in Timings::report)

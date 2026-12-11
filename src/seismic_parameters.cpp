@@ -812,14 +812,18 @@ void SeismicParameters::GenerateTwt0ForNMO(std::vector<double> & twt_0,
     double dU        = vrms_ss * twt_ss_max / 2000;
     double dD        = vrms_pp * twt_pp_max / 2000;
     double vr        = vrms_ss / vrms_pp;
-    size_t n_it      = 10;
-    double y_out     = FindSinThetaPSWithNewtonsMethod(start_value,
-                                                       offset_max,
-                                                       dU,
-                                                       dD,
-                                                       vr,
-                                                       0.00001,
-                                                       n_it);
+    size_t n_it       = 10;
+    size_t n_failures = 0;
+    double y_out      = FindSinThetaPSWithNewtonsMethod(start_value,
+                                                        offset_max,
+                                                        dU,
+                                                        dD,
+                                                        vr,
+                                                        0.00001,
+                                                        n_it,
+                                                        n_failures);
+    if (n_failures > 0)
+      NRLib::LogKit::LogFormatted(NRLib::LogKit::Error, "\nFailure in Newton's method when finding max PS offset (zero derivative or sin(theta) > 1).\n");
     double theta_ss  = asin(vr*y_out);
     double theta_pp  = asin(y_out);
     double offset_pp = tan(theta_pp)*dD;
@@ -974,11 +978,11 @@ void SeismicParameters::FindPSNMOThetaAndOffset(NRLib::Grid2D<double>     & thet
                                                 const std::vector<double> & vrms_pp_vec,
                                                 const std::vector<double> & vrms_ss_vec,
                                                 const std::vector<double> & offset,
+                                                size_t                    & n_newton_failures,
                                                 bool                        save_theta)
 //-------------------------------------------------------------------------------------------
 {
-  NRLib::LogKit::LogFormatted(NRLib::LogKit::High, "\nFinding PS NMO angles and offsets\n");
-
+  // No logging here: this function is called from the parallel trace loop.
   double tol         = 0.000001;
   size_t n_it        = 10;
   size_t n_it_avg    = 0;
@@ -1000,7 +1004,8 @@ void SeismicParameters::FindPSNMOThetaAndOffset(NRLib::Grid2D<double>     & thet
                                                      dD,
                                                      vr,
                                                      tol,
-                                                     n_it);
+                                                     n_it,
+                                                     n_newton_failures);
       n_it_avg  += n_it;
       double theta_up   = asin(vr*y_out);
       double theta_down = asin(y_out);
@@ -1023,10 +1028,11 @@ double SeismicParameters::FindSinThetaPSWithNewtonsMethod(double   start_value,
                                                           double   dD,
                                                           double   vr,
                                                           double   tol,
-                                                          size_t & n_it)
+                                                          size_t & n_it,
+                                                          size_t & n_failures)
 //-----------------------------------------------------------------------------
 {
-  NRLib::LogKit::LogFormatted(NRLib::LogKit::High, "\nFind sin(theta) PS with Newtons method.\n");
+  // Failures are counted, not logged, since LogKit is not thread safe. Callers report them.
   double y_old = start_value;
   double y_new, f_y, f_der_y;
 
@@ -1035,13 +1041,13 @@ double SeismicParameters::FindSinThetaPSWithNewtonsMethod(double   start_value,
     f_der_y = dD / (std::pow((1.0 - y_old), (3 / 2))) + dU*vr / (std::pow((1.0 - std::pow(vr, 2) * std::pow(y_old, 2)), (3 / 2)));
 
     if (f_der_y == 0) {
-      NRLib::LogKit::LogFormatted(NRLib::LogKit::Error, "\nFailure in newtons method: zero derivative.\n");
+      ++n_failures;
       return 0;
     }
     y_new = y_old - f_y / f_der_y;
 
     if (std::abs(y_new) > 1.0) {
-      NRLib::LogKit::LogFormatted(NRLib::LogKit::Error, "\nFailure in newtons method: Value > 1.0 : y_old = %.2f , y_new = %.2f. New value: y_new = 0.1 suggested.\n",y_old,y_new);
+      ++n_failures;
       y_new = 0.1;
     }
 

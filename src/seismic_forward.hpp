@@ -13,7 +13,8 @@ class SeismicForward
   public:
 
     static void DoSeismicForward(SeismicParameters   & seismic_parameters,
-                                 const ModelSettings & model_settings);
+                                 const ModelSettings & model_settings,
+                                 size_t                n_threads);
 
   private:
 
@@ -36,7 +37,8 @@ class SeismicForward
                                       const std::vector<double> & twts_0,
                                       const std::vector<double> & offset_theta_vec,
                                       const Output              & output,
-                                      ResultTrace               & result_trace);
+                                      ResultTrace               & result_trace,
+                                      size_t                    & n_newton_failures);
 
     static void FindNMOGeometry(std::vector<size_t>       & n_min,
                                 std::vector<size_t>       & n_max,
@@ -48,7 +50,8 @@ class SeismicForward
                                 const std::vector<double> & offset_vec,
                                 double                      twt_wavelet,
                                 size_t                      i,
-                                size_t                      j);
+                                size_t                      j,
+                                size_t                    & n_newton_failures);
 
     static void SeisConvolution(NRLib::Grid2D<double>               & timegrid_pos,
                                 NRLib::Grid2D<double>               & refl_pos,
