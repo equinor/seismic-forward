@@ -52,6 +52,7 @@ jobs:
         ../seismic-forward/run_cmake.sh || exit 1
         make -j 8 || exit 1
         make test_seismic_forward || exit 1
+        ctest --output-on-failure || exit 1
         ../seismic-forward/TestScript.pl || exit 1
 
         mkdir -p ../seismic-forward/seismic_forward/bin/
@@ -84,7 +85,7 @@ jobs:
         python3.11 -m pip install pytest
         python3.11 -m pytest seismic_forward/tests/
         cd tests/data
-        gunzip Input_grid.grdecl.gz
+        gzip -dkf Input_grid.grdecl.gz
         seismic_forward modelfile_ps.xml
 
     - name: Check content in dist folder

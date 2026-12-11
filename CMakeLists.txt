@@ -24,7 +24,11 @@ endif()
 
 include(cmake/AddSource.cmake)
 
-find_package(Boost REQUIRED COMPONENTS system filesystem)
+set(Boost_COMPONENTS system filesystem)
+if(BUILD_UNIT_TESTS)
+  list(APPEND Boost_COMPONENTS unit_test_framework)
+endif()
+find_package(Boost REQUIRED COMPONENTS ${Boost_COMPONENTS})
 
 option( USE_INTEL_STUDIO "Use libraries from Intel Studio" ON )
 find_package(IntelStudio)
