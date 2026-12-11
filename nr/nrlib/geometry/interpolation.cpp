@@ -148,6 +148,9 @@ std::vector<double> Interpolation::Spline1D(const std::vector<double> & x_in,
         y_out[i] = extrap_value;
       }
     }
+    else if (idx == static_cast<int>(n_in) - 1) {
+      y_out[i] = y_in[idx];                // x is the last knot; A, B and C have only n_in-1 elements
+    }
     else {
       double dx = x - x_in[idx];
       y_out[i] = y_in[idx] + dx*(C[idx] + dx*(B[idx] + dx*A[idx]));
